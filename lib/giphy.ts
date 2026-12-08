@@ -1,74 +1,47 @@
+import { GiphyFetch } from "@giphy/js-fetch-api";
+import type { IGif } from "@giphy/js-types";
 import { cacheLife } from "next/cache";
+import { CATS } from "./cats";
 
-export type Gif = {
-  id: string;
-  /** Прямая ссылка на файл на серверах GIPHY */
-  url: string;
-  width: number;
-  height: number;
-  title: string;
-  /** Страница гифки на giphy.com (для атрибуции) */
-  page: string;
-};
+type EmptyReason = "no-key" | "giphy-error";
 
-export type GifResponse = {
-  gifs: Gif[];
-  /** Почему список пуст: нет ключа или GIPHY недоступен */
-  reason?: "no-key" | "giphy-error";
-};
+/** Гифки одного кота. Объекты GIPHY отдаём как есть: их рисует <Gif> из @giphy/react-components. */
+export type GifResponse = { gifs: IGif[]; reason?: EmptyReason };
 
-type GiphyRendition = { url?: string; width?: string; height?: string };
-type GiphyItem = {
-  id: string;
-  title?: string;
-  url?: string;
-  images?: { downsized?: GiphyRendition; original?: GiphyRendition; fixed_height?: GiphyRendition };
-};
+/** По одной гифке на кота для галереи: id кота → гифка. */
+export type PreviewResponse = { previews: Record<string, IGif>; reason?: EmptyReason };
 
-export const giphyConfigured = () => Boolean(process.env.GIPHY_API_KEY);
+/** Web SDK key из дашборда GIPHY. GIPHY_API_KEY читаем для совместимости со старым .env.local. */
+const sdkKey = () => process.env.GIPHY_SDK_KEY || process.env.GIPHY_API_KEY || "";
 
-const isGiphyUrl = (value: string | undefined): value is string => {
-  if (!value) return false;
-  try {
-    const { protocol, hostname } = new URL(value);
-    return protocol === "https:" && (hostname === "giphy.com" || hostname.endsWith(".giphy.com"));
-  } catch {
-    return false;
-  }
-};
+export const giphyConfigured = () => Boolean(sdkKey());
 
 /**
- * Поиск гифок в GIPHY. Результат кешируется на сутки: у бесплатного ключа лимит
+ * Поиск гифок через GIPHY JS SDK. Результат кешируется на сутки: у beta-ключа лимит
  * 100 запросов в час, а запросов у нас всего по одному на кота.
- * Ошибка не кешируется: функция бросает исключение, следующий вызов попробует снова.
+ * Ошибка не кешируется: SDK бросает исключение, следующий вызов попробует снова.
  */
-export async function searchGifs(query: string): Promise<Gif[]> {
+export async function searchGifs(query: string): Promise<IGif[]> {
   "use cache";
   cacheLife("days");
 
-  const params = new URLSearchParams({
-    api_key: process.env.GIPHY_API_KEY ?? "",
-    q: query,
-    limit: "12",
-    rating: "g",
-    lang: "en",
-  });
-  const res = await fetch(`https://api.giphy.com/v1/gifs/search?${params}`);
-  if (!res.ok) throw new Error(`GIPHY ответил ${res.status}`);
+  const giphy = new GiphyFetch(sdkKey());
+  const { data } = await giphy.search(query, { limit: 10, rating: "g", lang: "en", sort: "relevant" });
+  return data;
+}
 
-  const body = (await res.json()) as { data?: GiphyItem[] };
-  const gifs: Gif[] = [];
-  for (const item of body.data ?? []) {
-    const file = item.images?.downsized?.url ? item.images.downsized : item.images?.original;
-    if (!isGiphyUrl(file?.url) || !isGiphyUrl(item.url)) continue;
-    gifs.push({
-      id: item.id,
-      url: file.url,
-      width: Number(file.width) || 0,
-      height: Number(file.height) || 0,
-      title: item.title ?? "",
-      page: item.url,
-    });
-  }
-  return gifs;
+/** Первая гифка каждого кота. Берёт те же закешированные выдачи, что и searchGifs. */
+export async function previewGifs(): Promise<PreviewResponse> {
+  const results = await Promise.allSettled(CATS.map((cat) => searchGifs(cat.giphy)));
+  const previews: Record<string, IGif> = {};
+  let failed = 0;
+  results.forEach((result, index) => {
+    if (result.status === "rejected") {
+      failed += 1;
+      console.error(`[gif] ${CATS[index].id}:`, result.reason);
+    } else if (result.value[0]) {
+      previews[CATS[index].id] = result.value[0];
+    }
+  });
+  return failed === CATS.length ? { previews, reason: "giphy-error" } : { previews };
 }

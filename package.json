@@ -11,9 +11,13 @@
   "dependencies": {
     "@fontsource-variable/golos-text": "^5.3.1",
     "@fontsource/dela-gothic-one": "^5.3.1",
+    "@giphy/js-fetch-api": "^5.8.0",
+    "@giphy/js-types": "^5.1.0",
+    "@giphy/react-components": "^10.2.1",
     "next": "16.5.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "styled-components": "^6.7.0"
   },
   "devDependencies": {
     "@types/node": "^20",

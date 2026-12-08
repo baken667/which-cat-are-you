@@ -1,14 +1,24 @@
 "use client";
 
+import type { IGif } from "@giphy/js-types";
+import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
-import CatArt from "./CatArt";
 import { CATS, STAT_NAMES, searchUrl } from "@/lib/cats";
-import type { Gif, GifResponse } from "@/lib/giphy";
+import type { GifResponse, PreviewResponse } from "@/lib/giphy";
 import { MAX_NAME, reading, tidy } from "@/lib/reading";
+
+// Компонент GIPHY SDK нужен только в браузере: грузим его отдельным чанком.
+const Gif = dynamic(() => import("@giphy/react-components").then((sdk) => sdk.Gif), { ssr: false });
 
 const SAMPLE = "Барсик";
 const FRIENDS = ["Алия", "Тимур", "Даша"];
 const STORAGE_KEY = "memecat:name";
+
+const EMPTY_TEXT: Record<NonNullable<GifResponse["reason"]> | "none", string> = {
+  "no-key": "Нет ключа GIPHY. Добавь GIPHY_SDK_KEY в .env.local и перезапусти сервер.",
+  "giphy-error": "GIPHY не ответил. Попробуй ещё раз чуть позже.",
+  none: "Для этого кота гифок не нашлось.",
+};
 
 /* Последнее введённое имя живёт в localStorage; на сервере его нет, поэтому снапшот пустой. */
 const subscribe = (onChange: () => void) => {
@@ -24,39 +34,58 @@ const readSaved = () => {
 };
 const readSavedOnServer = () => "";
 
+const getJson = <T,>(url: string, fallback: T) =>
+  fetch(url)
+    .then((res) => (res.ok ? (res.json() as Promise<T>) : fallback))
+    .catch(() => fallback);
+
 export default function CatQuiz() {
   const saved = useSyncExternalStore(subscribe, readSaved, readSavedOnServer);
   const [chosen, setChosen] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState<"idle" | "ok" | "fail">("idle");
-  const [gifs, setGifs] = useState<Record<string, Gif[]>>({});
-  const [broken, setBroken] = useState<string[]>([]);
+  const [results, setResults] = useState<Record<string, GifResponse>>({});
+  const [previews, setPreviews] = useState<Record<string, IGif>>({});
+  const [loadedGif, setLoadedGif] = useState<string | null>(null);
 
   const name = chosen ?? (saved || SAMPLE);
   const isSample = chosen === null && !saved;
   const { cat, stats, buddy, pick } = reading(name);
   const caption = cat.caption(name);
 
-  // Гифки для кота подгружаем один раз; пока их нет, показываем рисунок.
-  const loaded = cat.id in gifs;
+  // Гифки для выпавшего кота подгружаем один раз.
+  const result = results[cat.id];
+  const requested = result !== undefined;
   useEffect(() => {
-    if (loaded) return;
+    if (requested) return;
     let alive = true;
-    const store = (list: Gif[]) => {
-      if (alive) setGifs((prev) => ({ ...prev, [cat.id]: list }));
-    };
-    fetch(`/api/gif/${cat.id}`)
-      .then((res) => (res.ok ? (res.json() as Promise<GifResponse>) : { gifs: [] }))
-      .then((data) => store(data.gifs ?? []))
-      .catch(() => store([]));
+    getJson<GifResponse>(`/api/gif/${cat.id}`, { gifs: [], reason: "giphy-error" }).then((data) => {
+      if (alive) setResults((prev) => ({ ...prev, [cat.id]: data }));
+    });
     return () => {
       alive = false;
     };
-  }, [cat.id, loaded]);
+  }, [cat.id, requested]);
 
-  const usable = (gifs[cat.id] ?? []).filter((gif) => !broken.includes(gif.id));
-  const gif = usable.length ? usable[pick % usable.length] : null;
+  // Миниатюры для галереи: один запрос на всех котов.
+  useEffect(() => {
+    let alive = true;
+    getJson<PreviewResponse>("/api/previews", { previews: {} }).then((data) => {
+      if (alive) setPreviews(data.previews ?? {});
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const found = result?.gifs ?? [];
+  const gif = found.length ? found[pick % found.length] : null;
+  // Подпись GIPHY показываем, когда картинка реально загрузилась.
+  const gifShown = gif !== null && loadedGif === String(gif.id);
+  const author = gif?.user?.display_name || gif?.username;
+  const status = !result ? "Ищем гифку…" : gif ? "" : EMPTY_TEXT[result.reason ?? "none"];
+  const hasPreviews = Object.keys(previews).length > 0;
 
   function show(value: string) {
     setChosen(value);
@@ -82,7 +111,7 @@ export default function CatQuiz() {
 
   async function copy() {
     const text =
-      `${name} — это ${cat.name}. «${caption.toLocaleUpperCase("ru")}». ` +
+      `${name} — это ${cat.name}. «${caption}». ` +
       STAT_NAMES.map((label, k) => `${label} ${stats[k]}`).join(", ") +
       `. Суперсила: ${cat.power}`;
     try {
@@ -140,34 +169,38 @@ export default function CatQuiz() {
         </section>
 
         <section className="card" aria-live="polite" aria-label="Результат">
-          <div className="panel" style={{ background: cat.art.bg }}>
-            <CatArt cat={cat} live className="art" />
+          <div className="panel" style={{ background: cat.color }}>
+            {status && <p className="status">{status}</p>}
             {gif && (
-              // Файл грузится напрямую с GIPHY: их условия не разрешают проксировать и пережимать гифки.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <Gif
                 key={gif.id}
+                gif={gif}
+                width={520}
+                percentWidth="100%"
+                percentHeight="100%"
+                borderRadius={0}
+                backgroundColor="transparent"
                 className="gif"
-                src={gif.url}
-                alt={gif.title || cat.name}
-                onError={() => setBroken((prev) => [...prev, gif.id])}
+                noLink
+                hideAttribution
+                onGifVisible={(shown) => setLoadedGif(String(shown.id))}
               />
             )}
-            {isSample && <div className="stamp">Пример</div>}
-            <div className="caption">{caption}</div>
           </div>
-          {gif && (
+          {gif && gifShown && (
             <p className="credit">
-              <a href={gif.page} target="_blank" rel="noopener noreferrer">
-                Открыть гифку на GIPHY
+              <a href={gif.url} target="_blank" rel="noopener noreferrer">
+                {author ? `Гифка от ${author} на GIPHY` : "Открыть гифку на GIPHY"}
               </a>
               <span>Powered by GIPHY</span>
             </p>
           )}
           <div>
+            {isSample && <span className="stamp">Пример</span>}
             <h2 className="who">
               {name} — это <span>{cat.name}</span>
             </h2>
+            <p className="tagline">«{caption}»</p>
             <p className="meme">{cat.meme}</p>
           </div>
           <p className="about">{cat.about}</p>
@@ -205,16 +238,36 @@ export default function CatQuiz() {
 
       <section className="all">
         <h2>Все {CATS.length} котиков</h2>
-        <p>Твой обведён. Нажми на имя, чтобы открыть настоящие картинки в поиске.</p>
+        <p>
+          Твой обведён. Нажми на имя, чтобы открыть настоящие картинки в поиске.
+          {hasPreviews && <span className="powered"> Powered by GIPHY</span>}
+        </p>
         <ul className="grid">
-          {CATS.map((item) => (
-            <li key={item.id} className={item.id === cat.id ? "me" : undefined}>
-              <CatArt cat={item} className="mini" />
-              <a href={searchUrl(item)} target="_blank" rel="noopener noreferrer">
-                {item.name}
-              </a>
-            </li>
-          ))}
+          {CATS.map((item) => {
+            const preview = previews[item.id];
+            return (
+              <li key={item.id} className={item.id === cat.id ? "me" : undefined}>
+                <div className="mini" style={{ background: item.color }}>
+                  {preview && (
+                    <Gif
+                      gif={preview}
+                      width={200}
+                      percentWidth="100%"
+                      percentHeight="100%"
+                      borderRadius={0}
+                      backgroundColor="transparent"
+                      className="gif"
+                      noLink
+                      hideAttribution
+                    />
+                  )}
+                </div>
+                <a href={searchUrl(item)} target="_blank" rel="noopener noreferrer">
+                  {item.name}
+                </a>
+              </li>
+            );
+          })}
         </ul>
       </section>
     </>

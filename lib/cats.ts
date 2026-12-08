@@ -1,23 +1,3 @@
-export type CatArtOptions = {
-  bg: string;
-  fur: string;
-  fur2?: string;
-  inner?: string;
-  lid?: string;
-  whisk?: string;
-  eye?: string;
-  ears?: "normal" | "tuft" | "big" | "none";
-  eyes?: "round" | "half" | "angry" | "teary" | "happy" | "closed" | "polite" | "wide";
-  mouth?: "w" | "frown" | "smile" | "open" | "polite" | "gasp";
-  extra?: "mess" | "banana" | "long" | "hat" | "glass" | "salad" | "notes" | "question";
-  anim?: "spin" | "bounce" | "nod";
-  stripes?: boolean;
-  wrinkles?: boolean;
-  blaze?: boolean;
-  bare?: boolean;
-  tears?: boolean;
-};
-
 export type Cat = {
   /** Стабильный идентификатор: используется в /api/gif/[cat] */
   id: string;
@@ -33,7 +13,8 @@ export type Cat = {
   giphy: string;
   /** Запрос для ссылки «найти оригинал» */
   search: string;
-  art: CatArtOptions;
+  /** Цвет панели, пока гифка грузится */
+  color: string;
 };
 
 export const STAT_NAMES = ["Наглость", "Хаос", "Милота", "Усталость"] as const;
@@ -49,7 +30,7 @@ export const CATS: Cat[] = [
     stats: [88, 35, 60, 55],
     giphy: "big floppa",
     search: "Big Floppa caracal",
-    art: { bg: "#9BE3B0", fur: "#C98B5A", fur2: "#F0D9C0", ears: "tuft", eyes: "half", eye: "#D9C24A" },
+    color: "#9BE3B0",
   },
   {
     id: "table-cat",
@@ -61,7 +42,7 @@ export const CATS: Cat[] = [
     stats: [80, 30, 55, 40],
     giphy: "smudge cat salad",
     search: "Smudge cat salad meme",
-    art: { bg: "#FF9EC4", fur: "#F7F4EE", fur2: "#fff", eyes: "half", eye: "#E2C94B", mouth: "frown", extra: "salad" },
+    color: "#FF9EC4",
   },
   {
     id: "natasha",
@@ -73,7 +54,7 @@ export const CATS: Cat[] = [
     stats: [70, 97, 65, 15],
     giphy: "cat knocking things over",
     search: "Наташ вставай мы всё уронили",
-    art: { bg: "#8FD3FF", fur: "#9A9AA6", fur2: "#E3E3EA", eyes: "round", eye: "#F2C230", stripes: true, extra: "mess" },
+    color: "#8FD3FF",
   },
   {
     id: "vzhuh",
@@ -85,7 +66,7 @@ export const CATS: Cat[] = [
     stats: [65, 75, 60, 20],
     giphy: "wizard cat",
     search: "Вжух кот мем",
-    art: { bg: "#C4B5FF", fur: "#C9BFB2", fur2: "#F2ECE4", eyes: "round", eye: "#F2A43A", extra: "hat" },
+    color: "#C4B5FF",
   },
   {
     id: "yuy",
@@ -97,7 +78,7 @@ export const CATS: Cat[] = [
     stats: [60, 40, 35, 80],
     giphy: "angry cat",
     search: "ъуъ кот мем",
-    art: { bg: "#FFAA6B", fur: "#7B6A5C", fur2: "#A89684", eyes: "angry", eye: "#E2C94B", mouth: "frown", whisk: "#fff" },
+    color: "#FFAA6B",
   },
   {
     id: "crying",
@@ -109,7 +90,7 @@ export const CATS: Cat[] = [
     stats: [15, 30, 98, 60],
     giphy: "crying cat meme",
     search: "crying cat meme",
-    art: { bg: "#8FD3FF", fur: "#EFE9DF", fur2: "#fff", eyes: "teary", eye: "#7A5A3A", mouth: "frown", tears: true },
+    color: "#8FD3FF",
   },
   {
     id: "polite",
@@ -121,7 +102,7 @@ export const CATS: Cat[] = [
     stats: [35, 20, 70, 75],
     giphy: "polite cat",
     search: "polite cat Ollie",
-    art: { bg: "#FFD84A", fur: "#B48A64", fur2: "#EAD7C0", eyes: "polite", mouth: "polite", stripes: true },
+    color: "#FFD84A",
   },
   {
     id: "maxwell",
@@ -133,7 +114,7 @@ export const CATS: Cat[] = [
     stats: [40, 70, 80, 10],
     giphy: "maxwell cat spinning",
     search: "Maxwell spinning cat",
-    art: { bg: "#9BE3B0", fur: "#2B2833", fur2: "#fff", eyes: "round", eye: "#B7D84A", blaze: true, whisk: "#fff", anim: "spin" },
+    color: "#9BE3B0",
   },
   {
     id: "happy",
@@ -145,7 +126,7 @@ export const CATS: Cat[] = [
     stats: [45, 80, 90, 5],
     giphy: "happy happy happy cat",
     search: "happy happy happy cat",
-    art: { bg: "#FF9EC4", fur: "#E9A04B", fur2: "#FBE3C2", eyes: "happy", mouth: "smile", stripes: true, anim: "bounce" },
+    color: "#FF9EC4",
   },
   {
     id: "banana",
@@ -157,7 +138,7 @@ export const CATS: Cat[] = [
     stats: [25, 55, 92, 65],
     giphy: "banana cat crying",
     search: "banana cat crying",
-    art: { bg: "#C4B5FF", fur: "#F7F4EE", fur2: "#fff", ears: "none", eyes: "teary", eye: "#7A5A3A", mouth: "frown", tears: true, extra: "banana" },
+    color: "#C4B5FF",
   },
   {
     id: "huh",
@@ -169,7 +150,7 @@ export const CATS: Cat[] = [
     stats: [30, 60, 70, 45],
     giphy: "huh cat",
     search: "huh cat meme",
-    art: { bg: "#FFD84A", fur: "#8E8B94", fur2: "#D9D6DE", eyes: "wide", mouth: "gasp", extra: "question" },
+    color: "#FFD84A",
   },
   {
     id: "bingus",
@@ -181,7 +162,7 @@ export const CATS: Cat[] = [
     stats: [50, 45, 75, 50],
     giphy: "bingus",
     search: "Bingus cat",
-    art: { bg: "#9BE3B0", fur: "#E7B9A8", fur2: "#E7B9A8", inner: "#D9938A", ears: "big", eyes: "round", eye: "#6FB7E8", bare: true, wrinkles: true },
+    color: "#9BE3B0",
   },
   {
     id: "stepan",
@@ -193,7 +174,7 @@ export const CATS: Cat[] = [
     stats: [45, 10, 55, 99],
     giphy: "stepan cat",
     search: "кот Степан",
-    art: { bg: "#FFAA6B", fur: "#A6917A", fur2: "#E6DACB", eyes: "half", eye: "#B7C24A", stripes: true, extra: "glass" },
+    color: "#FFAA6B",
   },
   {
     id: "longcat",
@@ -205,7 +186,7 @@ export const CATS: Cat[] = [
     stats: [35, 25, 72, 50],
     giphy: "longcat",
     search: "Longcat",
-    art: { bg: "#FF9EC4", fur: "#F7F4EE", fur2: "#fff", eyes: "round", eye: "#6FB7E8", extra: "long" },
+    color: "#FF9EC4",
   },
   {
     id: "pop",
@@ -217,7 +198,7 @@ export const CATS: Cat[] = [
     stats: [55, 85, 68, 10],
     giphy: "pop cat",
     search: "Pop Cat",
-    art: { bg: "#8FD3FF", fur: "#D9C7B0", fur2: "#fff", eyes: "round", eye: "#4A3A2A", mouth: "open", blaze: true },
+    color: "#8FD3FF",
   },
   {
     id: "catjam",
@@ -229,7 +210,7 @@ export const CATS: Cat[] = [
     stats: [40, 50, 78, 20],
     giphy: "catjam",
     search: "catJAM",
-    art: { bg: "#C4B5FF", fur: "#F7F4EE", fur2: "#fff", eyes: "closed", extra: "notes", anim: "nod" },
+    color: "#C4B5FF",
   },
 ];
 
