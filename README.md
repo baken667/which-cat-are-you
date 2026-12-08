@@ -2,14 +2,16 @@
 
 Вводишь имя — получаешь одного из 16 мемных котов: гифку, мем-подпись с именем, описание характера, суперсилу и четыре шкалы. Одно имя всегда даёт один и тот же результат.
 
-Next.js 16 (App Router, Cache Components), React 19, TypeScript. Гифки приходят из GIPHY.
+Next.js 16 (App Router, Cache Components), React 19, TypeScript, Bun. Гифки приходят из GIPHY.
 
 ## Запуск
 
+Нужен [Bun](https://bun.sh) 1.4 или новее.
+
 ```bash
-npm install
+bun install
 cp .env.example .env.local   # впиши GIPHY_API_KEY
-npm run dev
+bun dev
 ```
 
 Открой http://localhost:3000.
@@ -49,8 +51,10 @@ GIPHY требует заметной пометки «Powered by GIPHY» там
 ## Команды
 
 ```bash
-npm run dev     # разработка
-npm run build   # продакшен-сборка
-npm start       # запуск сборки
-npm run lint    # ESLint
+bun dev         # разработка
+bun run build   # продакшен-сборка
+bun start       # запуск сборки
+bun lint        # ESLint
 ```
+
+Скрипты `dev`, `build` и `start` запускают Next.js на рантайме Bun (`bun --bun next …`). Чтобы вернуться на Node.js, убери `bun --bun` из `scripts` в `package.json`: Bun останется только менеджером пакетов.
