@@ -259,12 +259,6 @@ form label {
   font-size: 0.82rem;
 }
 
-.tagline {
-  margin-top: 6px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
 .credit {
   display: flex;
   flex-wrap: wrap;

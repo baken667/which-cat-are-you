@@ -52,7 +52,6 @@ export default function CatQuiz() {
   const name = chosen ?? (saved || SAMPLE);
   const isSample = chosen === null && !saved;
   const { cat, stats, buddy, pick } = reading(name);
-  const caption = cat.caption(name);
 
   // Гифки для выпавшего кота подгружаем один раз.
   const result = results[cat.id];
@@ -111,7 +110,7 @@ export default function CatQuiz() {
 
   async function copy() {
     const text =
-      `${name} — это ${cat.name}. «${caption}». ` +
+      `${name} — это ${cat.name}. ` +
       STAT_NAMES.map((label, k) => `${label} ${stats[k]}`).join(", ") +
       `. Суперсила: ${cat.power}`;
     try {
@@ -200,7 +199,6 @@ export default function CatQuiz() {
             <h2 className="who">
               {name} — это <span>{cat.name}</span>
             </h2>
-            <p className="tagline">«{caption}»</p>
             <p className="meme">{cat.meme}</p>
           </div>
           <p className="about">{cat.about}</p>
