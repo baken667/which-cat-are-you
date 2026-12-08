@@ -1,6 +1,15 @@
-import { CATS, type Cat } from "./cats";
-
 export const MAX_NAME = 30;
+
+/** Имя для примера на главной без параметров. */
+export const SAMPLE_NAME = "Барсик";
+
+/** Адрес результата: им можно поделиться. */
+export const resultPath = (name: string) => `/?name=${encodeURIComponent(name)}`;
+
+export const STAT_NAMES = ["Наглость", "Хаос", "Милота", "Усталость"] as const;
+
+/** Цвет панели, пока гифка грузится. */
+const PANEL_COLORS = ["#9BE3B0", "#FF9EC4", "#8FD3FF", "#C4B5FF", "#FFAA6B", "#FFD84A"];
 
 /** Обрезает пробелы и длину: то, что мы показываем и хешируем. */
 export const tidy = (value: string | null | undefined) =>
@@ -9,7 +18,7 @@ export const tidy = (value: string | null | undefined) =>
     .replace(/\s+/g, " ")
     .slice(0, MAX_NAME);
 
-/** FNV-1a по кодпоинтам. */
+/** FNV-1a по кодпоинтам: имя → 32-битное число. */
 function hash(text: string) {
   let h = 2166136261;
   for (const ch of text) {
@@ -30,23 +39,17 @@ function rng(seed: number) {
 }
 
 export type Reading = {
-  cat: Cat;
+  /** Число, по которому выбирается гифка. */
+  seed: number;
   stats: number[];
-  buddy: Cat;
-  /** Число для выбора гифки из выдачи: одно имя — одна гифка. */
-  pick: number;
+  color: string;
 };
 
-/** Одно имя всегда даёт один и тот же результат (регистр и «ё/е» не важны). */
+/** Всё, что зависит от имени. Регистр и «ё/е» не важны. */
 export function reading(name: string): Reading {
-  const next = rng(hash(name.toLowerCase().replace(/ё/g, "е")));
-  const index = Math.floor(next() * CATS.length);
-  const cat = CATS[index];
-  const stats = cat.stats.map((base) =>
-    Math.max(3, Math.min(100, base + Math.round((next() - 0.5) * 24))),
-  );
-  const others = CATS.filter((_, k) => k !== index);
-  const buddy = others[Math.floor(next() * others.length)];
-  const pick = Math.floor(next() * 1_000_000);
-  return { cat, stats, buddy, pick };
+  const seed = hash(name.toLowerCase().replace(/ё/g, "е"));
+  const next = rng(seed);
+  const stats = STAT_NAMES.map(() => 5 + Math.floor(next() * 96));
+  const color = PANEL_COLORS[Math.floor(next() * PANEL_COLORS.length)];
+  return { seed, stats, color };
 }

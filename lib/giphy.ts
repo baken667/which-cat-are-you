@@ -1,74 +1,57 @@
+import { GiphyFetch } from "@giphy/js-fetch-api";
+import type { IGif } from "@giphy/js-types";
 import { cacheLife } from "next/cache";
 
-export type Gif = {
-  id: string;
-  /** Прямая ссылка на файл на серверах GIPHY */
-  url: string;
-  width: number;
-  height: number;
-  title: string;
-  /** Страница гифки на giphy.com (для атрибуции) */
-  page: string;
-};
-
-export type GifResponse = {
-  gifs: Gif[];
-  /** Почему список пуст: нет ключа или GIPHY недоступен */
-  reason?: "no-key" | "giphy-error";
-};
-
-type GiphyRendition = { url?: string; width?: string; height?: string };
-type GiphyItem = {
-  id: string;
-  title?: string;
-  url?: string;
-  images?: { downsized?: GiphyRendition; original?: GiphyRendition; fixed_height?: GiphyRendition };
-};
-
-export const giphyConfigured = () => Boolean(process.env.GIPHY_API_KEY);
-
-const isGiphyUrl = (value: string | undefined): value is string => {
-  if (!value) return false;
-  try {
-    const { protocol, hostname } = new URL(value);
-    return protocol === "https:" && (hostname === "giphy.com" || hostname.endsWith(".giphy.com"));
-  } catch {
-    return false;
-  }
-};
+/** Одна гифка. Объект GIPHY отдаём как есть: его рисует <Gif> из @giphy/react-components. */
+export type GifResponse = { gif: IGif | null; reason?: "no-key" | "giphy-error" };
 
 /**
- * Поиск гифок в GIPHY. Результат кешируется на сутки: у бесплатного ключа лимит
- * 100 запросов в час, а запросов у нас всего по одному на кота.
- * Ошибка не кешируется: функция бросает исключение, следующий вызов попробует снова.
+ * Из этих поисковых запросов складывается набор гифок, из которого выбирает имя.
+ * Чем больше запросов, тем разнообразнее результаты; каждый запрос — один вызов GIPHY в сутки.
  */
-export async function searchGifs(query: string): Promise<Gif[]> {
+const QUERIES = [
+  "cat meme",
+  "funny cat",
+  "cat reaction",
+  "silly cat",
+  "sad cat",
+  "happy cat",
+  "angry cat",
+  "cat dance",
+];
+
+/** Сколько гифок берём по каждому запросу (максимум GIPHY за один вызов — 50). */
+const PER_QUERY = 50;
+
+/** Web SDK key из дашборда GIPHY. GIPHY_API_KEY читаем для совместимости со старым .env.local. */
+const sdkKey = () => process.env.GIPHY_SDK_KEY || process.env.GIPHY_API_KEY || "";
+
+/**
+ * Поиск гифок через GIPHY JS SDK. Результат кешируется на сутки: у beta-ключа лимит
+ * 100 запросов в час, а нам хватает одного вызова на запрос из QUERIES.
+ * Ошибка не кешируется: SDK бросает исключение, следующий вызов попробует снова.
+ */
+async function searchGifs(query: string): Promise<IGif[]> {
   "use cache";
   cacheLife("days");
 
-  const params = new URLSearchParams({
-    api_key: process.env.GIPHY_API_KEY ?? "",
-    q: query,
-    limit: "12",
-    rating: "g",
-    lang: "en",
-  });
-  const res = await fetch(`https://api.giphy.com/v1/gifs/search?${params}`);
-  if (!res.ok) throw new Error(`GIPHY ответил ${res.status}`);
+  const giphy = new GiphyFetch(sdkKey());
+  const { data } = await giphy.search(query, { limit: PER_QUERY, rating: "g", lang: "en", sort: "relevant" });
+  return data;
+}
 
-  const body = (await res.json()) as { data?: GiphyItem[] };
-  const gifs: Gif[] = [];
-  for (const item of body.data ?? []) {
-    const file = item.images?.downsized?.url ? item.images.downsized : item.images?.original;
-    if (!isGiphyUrl(file?.url) || !isGiphyUrl(item.url)) continue;
-    gifs.push({
-      id: item.id,
-      url: file.url,
-      width: Number(file.width) || 0,
-      height: Number(file.height) || 0,
-      title: item.title ?? "",
-      page: item.url,
-    });
+/**
+ * Число из имени → гифка: младшая часть выбирает запрос, старшая — место в его выдаче.
+ * Пока выдача GIPHY не поменялась, одно и то же число даёт одну и ту же гифку.
+ * Не бросает исключений: страница рендерится и без гифки.
+ */
+export async function loadGif(seed: number): Promise<GifResponse> {
+  if (!sdkKey()) return { gif: null, reason: "no-key" };
+  try {
+    const gifs = await searchGifs(QUERIES[seed % QUERIES.length]);
+    return { gif: gifs.length ? gifs[Math.floor(seed / QUERIES.length) % gifs.length] : null };
+  } catch (error) {
+    console.error(`[gif] ${seed}:`, error);
+    return { gif: null, reason: "giphy-error" };
   }
-  return gifs;
 }
